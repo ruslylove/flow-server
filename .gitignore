@@ -1,0 +1,12 @@
+# Dependencies
+/node_modules
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Node-RED specific temporary files (optional, depends on your usage)
+# You generally want to keep flowManifest.json, but you might ignore others.
+# flows_*.json.bak
+# *.log

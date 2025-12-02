@@ -1,0 +1,6 @@
+{
+  "version": "1.0.1",
+  "flows": [
+    { "id": "n1", "type": "tab", "label": "Version 1.0.1" }
+  ]
+}

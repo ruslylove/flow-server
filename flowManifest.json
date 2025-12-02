@@ -1,0 +1,17 @@
+[
+    {
+        "version": "1.0.0",
+        "filename": "flows_1.0.0.json",
+        "notes": "Initial Stable Release"
+    },
+    {
+        "version": "2.0.0",
+        "filename": "flows_2.0.0.json",
+        "notes": "Major update with new features"
+    },
+    {
+        "version": "2.1.0",
+        "filename": "flows_2.1.0.json",
+        "notes": "Minor update via file upload"
+    }
+]
