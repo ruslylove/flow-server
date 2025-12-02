@@ -1,3 +1,5 @@
+-----
+
 ## 📦 Node-RED Flow Auto-Update Server
 
 This project provides a robust Node.js/Express web server solution for managing and delivering flow updates to multiple Node-RED instances. It facilitates automatic flow deployment whenever a Node-RED system reboots, ensuring devices always run the latest approved configuration.
@@ -6,10 +8,11 @@ This project provides a robust Node.js/Express web server solution for managing 
 
 ## ⚙️ Features
 
-  * **Version Control:** Uses a separate `flowManifest.json` file to track available flow versions.
-  * **API Endpoints:** Provides dedicated endpoints for version checks, flow downloads, and secure file uploads.
+  * **Version Control:** Uses a separate **`flowManifest.json`** file to track available flow versions.
+  * **API Endpoints:** Provides dedicated endpoints for version checks, flow downloads, and deployment.
+  * **Web UI for Upload:** Includes a dedicated **`/upload`** web page for browser-based file submission.
+  * **Secure Upload:** Uses **`multer`** to securely handle file uploads, saving the new flow file and automatically updating the manifest.
   * **Auto-Update Ready:** Designed specifically to be polled by a simple **Inject/HTTP Request flow** within Node-RED.
-  * **File Upload Utility:** Allows easy deployment of new flow files and automatic manifest updates via a simple HTTP POST request.
 
 -----
 
@@ -19,10 +22,11 @@ This project provides a robust Node.js/Express web server solution for managing 
 
   * **Node.js & npm:** Installed on the server.
   * **Express & Multer:** Required npm packages.
+  * **Firewall Access:** Port **4000** must be open for public access on your server (e.g., via `ufw` or cloud security groups).
 
 ### 2\. Installation
 
-1.  **Clone or Create:** Set up the project directory:
+1.  **Initialize Project:**
     ```bash
     mkdir flow-server
     cd flow-server
@@ -32,12 +36,12 @@ This project provides a robust Node.js/Express web server solution for managing 
     ```bash
     npm install express multer
     ```
-3.  **Create Directories:**
+3.  **Create Directories & Files:**
     ```bash
     mkdir flows
+    # Create server.js, flowManifest.json, and upload.html in the root directory.
     ```
-4.  **Configuration Files:** Place the provided `server.js` and `flowManifest.json` files in the root directory.
-      * **`flows/`**: This directory holds all your Node-RED flow JSON files (e.g., `flows_1.0.0.json`).
+      * **`flows/`**: This directory holds all your Node-RED flow JSON files.
 
 ### 3\. Running the Server
 
@@ -47,41 +51,43 @@ Start the server using Node:
 node server.js
 ```
 
-The server will typically run on **port 4000** (or whichever port you configured).
+The server runs on **port 4000**.
 
 -----
 
 ## 🔌 API Endpoints
 
-The server exposes several endpoints for managing and retrieving flow versions.
+The server exposes several endpoints for managing and retrieving flow versions. The base URL is `http://<ServerIP>:4000`.
 
-| Method | Endpoint | Description | Usage in Node-RED |
+| Method | Endpoint | Description | Usage |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/flow/version` | Returns the **latest available version** from the manifest. | Used for **initial check** on reboot. |
-| `GET` | `/api/flow/latest` | Returns the **complete JSON content** of the latest flow file. | Used to **download** the new flow configuration. |
-| `GET` | `/api/flow/:version` | Returns the JSON content of a specific version (e.g., `/api/flow/1.0.1`). | Used for manual downloads or rollbacks. |
-| `POST` | `/api/flow/upload` | **Uploads a new flow file** to the `/flows` directory and automatically updates the manifest. | Used by developers to **deploy** a new version. |
+| `GET` | `/api/flow/version` | Returns the **latest available version** from the manifest. | Node-RED **initial check** on reboot. |
+| `GET` | `/api/flow/latest` | Returns the **complete JSON content** of the latest flow file. | Node-RED download for **deployment**. |
+| `GET` | `/api/flow/:version` | Returns the JSON content of a specific version (e.g., `/api/flow/1.0.1`). | Manual downloads or rollbacks. |
+| `GET` | `/upload` | Serves the **HTML web form** for file uploads. | Browser-based file submission. |
+| `POST` | `/api/flow/upload` | **Uploads a new flow file** and updates the manifest. Expects `multipart/form-data`. | Used by the Web UI or cURL to deploy a new version. |
 
 -----
 
-## 💾 Usage Instructions: Updating the Server
+## 💾 Usage Instructions: Deploying Updates
 
-Use the `/api/flow/upload` endpoint to add a new version to the server. This is a **`multipart/form-data`** request.
+You have two options for deploying a new flow file to the server:
 
-### Example using cURL:
+### Option 1: Using the Web Upload Form (Browser)
 
-1.  Ensure your new flow file (e.g., `flows_2.1.0.json`) is ready locally.
-2.  Execute the upload command:
+1.  Navigate to the upload form in your browser: `http://<ServerIP>:4000/upload`
+2.  Fill in the **Version Number** and **Release Notes**.
+3.  Select the **Flow JSON File** and click **"Upload & Set as Latest"**.
 
-<!-- end list -->
+### Option 2: Using cURL (Command Line)
+
+This requires a `multipart/form-data` request. Ensure your new flow file (e.g., `flows_2.1.0.json`) is ready locally.
 
 ```bash
-# This command uploads flows_2.1.0.json, names the version 2.1.0, 
-# and saves it in the server's 'flows' directory.
 curl -X POST \
   http://localhost:4000/api/flow/upload \
   -F 'version=2.1.0' \
-  -F 'notes=Latest bug fixes' \
+  -F 'notes=Minor update via command line' \
   -F 'flowFile=@flows_2.1.0.json' 
 ```
 
@@ -89,20 +95,10 @@ curl -X POST \
 
 ## 🤖 Usage Instructions: Node-RED Auto-Update Flow
 
-To implement the auto-update feature in your Node-RED instance, create a small flow triggered on startup:
+To implement the auto-update feature in your Node-RED instance, create a small flow triggered on startup. The key is configuring the **HTTP Request nodes** to point to your server's IP and port (e.g., `http://192.168.1.10:4000`).
 
-1.  **Inject Node:** Configure to **"Inject once after 0.1 seconds"** (on start).
-2.  **HTTP Request (Check Version):**
-      * **Method:** `GET`
-      * **URL:** `http://<ServerIP>:4000/api/flow/version`
-3.  **Function Node (Compare):** Compares the received version (`msg.payload.latest`) with the locally stored current version. If newer, it passes the message; otherwise, it stops the flow (`return null;`).
-4.  **HTTP Request (Download Latest):**
-      * **Method:** `GET`
-      * **URL:** `http://<ServerIP>:4000/api/flow/latest`
-5.  **HTTP Request (Deploy Flow):**
-      * **Method:** `POST`
-      * **URL:** `http://127.0.0.1:1880/flows` (Your Node-RED Admin API)
-      * **Payload:** `msg.payload` (The new flow JSON downloaded in the previous step)
-      * **Headers:** Include `Authorization: Bearer <YourAdminToken>` if security is enabled.
-
-This flow runs on boot, checks the server, and if an update is detected, it self-deploys the new configuration.
+1.  **Inject Node:** Set to **"Inject once after 0.1 seconds"** (on start).
+2.  **HTTP Request (Check Version):** Target `/api/flow/version`.
+3.  **Function Node (Compare):** Compares the received version with the locally stored version. If newer, it passes the message.
+4.  **HTTP Request (Download Latest):** Target `/api/flow/latest`.
+5.  **HTTP Request (Deploy Flow):** Targets the local Node-RED Admin API: `http://127.0.0.1:1880/flows`. **Crucially**, include the `Authorization: Bearer <YourAdminToken>` header if your Node-RED is secured.

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Node-RED Flow Upload</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; border: 1px solid #ccc; border-radius: 8px; }
+        h1 { border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        label { display: block; margin-top: 15px; font-weight: bold; }
+        input[type="text"], textarea, input[type="file"] { width: 100%; padding: 10px; margin-top: 5px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 4px; }
+        button { background-color: #007bff; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; margin-top: 20px; }
+        button:hover { background-color: #0056b3; }
+        #message { margin-top: 20px; padding: 10px; border-radius: 4px; display: none; }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+
+    <h1>Node-RED Flow Deployment</h1>
+    <p>Upload a new flow configuration file (.json) to the server. This will update the auto-update manifest.</p>
+
+    <form id="uploadForm" action="/api/flow/upload" method="post" enctype="multipart/form-data">
+        
+        <label for="version">Version Number (e.g., 2.1.0):</label>
+        <input type="text" id="version" name="version" required>
+
+        <label for="notes">Release Notes:</label>
+        <textarea id="notes" name="notes" rows="3"></textarea>
+        
+        <label for="flowFile">Flow JSON File:</label>
+        <input type="file" id="flowFile" name="flowFile" accept=".json" required>
+
+        <button type="submit">Upload & Set as Latest</button>
+    </form>
+    
+    <div id="message"></div>
+
+    <script>
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const form = e.target;
+            const messageDiv = document.getElementById('message');
+            
+            // Clear previous messages
+            messageDiv.style.display = 'none';
+            messageDiv.className = '';
+            messageDiv.textContent = '';
+            
+            // Use FormData to capture file and text inputs
+            const formData = new FormData(form);
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+
+                // Display success or error message
+                messageDiv.style.display = 'block';
+                
+                if (response.ok) {
+                    messageDiv.className = 'success';
+                    messageDiv.textContent = `SUCCESS! Version ${data.latest} deployed. Message: ${data.message}`;
+                    form.reset(); // Clear the form on success
+                } else {
+                    messageDiv.className = 'error';
+                    messageDiv.textContent = `ERROR (${response.status}): ${data.error || data.message}`;
+                }
+            } catch (error) {
+                messageDiv.style.display = 'block';
+                messageDiv.className = 'error';
+                messageDiv.textContent = `NETWORK ERROR: Could not connect to server.`;
+            }
+        });
+    </script>
+
+</body>
+</html>

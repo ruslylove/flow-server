@@ -162,6 +162,15 @@ app.post('/api/flow/upload', upload.single('flowFile'), (req, res) => {
     });
 });
 
+/**
+ * Endpoint 5: Serve the HTML upload form
+ * GET /upload
+ */
+app.get('/upload', (req, res) => {
+    // __dirname is the current directory of server.js
+    res.sendFile(path.join(__dirname, 'upload.html'));
+});
+
 
 // --- START SERVER ---
 
